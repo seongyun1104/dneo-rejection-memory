@@ -71,7 +71,17 @@ compared.
 ### Per-draft samples
 
 `replay_training.prepare_training_samples(target, sequence, trace, rollout_id=...)` gives one `DraftSample` per
-verify round `k`, i.e. per draft call. Each sample holds what that draft call sees:
+verify round `k`, i.e. per draft call.
+
+![Per-draft training samples](docs/training_samples.png)
+
+The diagram follows one recorded verify round `t`. If no draft round `t + 1` exists, the suffix is not replayed.
+Otherwise a rejected suffix is replayed in full, and a fully accepted round gives empty memory. Either way the
+result goes to draft sample `t + 1`. The dotted steps are not in this repository: the training forward, where the
+MoFA router mixes the full layer stack and masks out layers outside `target_layer_ids`, and the drafter's
+attention K/V that reads the memory.
+
+Each sample's fields:
 
 | field | value |
 |---|---|
