@@ -77,9 +77,9 @@ verify round `k`, i.e. per draft call.
 
 The diagram follows one recorded verify round `t`. If no draft round `t + 1` exists, the suffix is not replayed.
 Otherwise a rejected suffix is replayed in full, and a fully accepted round gives empty memory. Either way the
-result goes to draft sample `t + 1`. The dotted steps are not in this repository: the training forward, where the
-MoFA router mixes the full layer stack and masks out layers outside `target_layer_ids`, and the drafter's
-attention K/V that reads the memory.
+result goes to draft sample `t + 1`. The dotted steps are not in this repository: the shared MoFA router, which
+mixes the full layer stack and masks out layers outside `target_layer_ids`, and the drafter's attention K/V that
+reads the memory.
 
 Each sample's fields:
 
