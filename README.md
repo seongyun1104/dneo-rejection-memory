@@ -68,12 +68,37 @@ prefill. Their pre-MoFA features (all-layer `input_layernorm` outputs) are compa
 Each memory is then fed to the next draft with the same prefix and anchor, and the draft hidden states are
 compared.
 
+### Per-draft samples
+
+`replay_training.prepare_training_samples(target, sequence, trace, rollout_id=...)` gives one `DraftSample` per
+verify round `k`, i.e. per draft call. Each sample holds what that draft call sees:
+
+| field | value |
+|---|---|
+| `rollout_id`, `round` | which rollout and which round `k` |
+| `anchor_position`, `anchor_token_id` | `trace[k]["anchor_index"]` and the token at that position. This equals the runtime's prefix length and anchor for draft `k` |
+| `previous_round` | `k - 1`, or `None` for `k = 0` |
+| `memory` | the `RejectionMemory` of round `k - 1`. It is `None` for `k = 0` and after a fully accepted round, as in the runtime |
+
+The last round's rejected suffix has no later draft in the trace, so it is not replayed. Unlike `replay_rollout`,
+this function checks the whole trace before replaying anything, and raises `ValueError` if any check fails:
+
+- the anchor is inside `sequence`;
+- `0 <= accepted <= γ`;
+- `memory_positions` match the rejected suffix;
+- the accepted drafts match `sequence`;
+- each round's anchor is the previous round's `fork`.
+
+It also checks that the replay returns exactly the expected rounds, token ids and feature axes.
+The prefix features for draft `k` (`sequence[:anchor_position]`) are not part of the sample.
+
 ## What was verified where
 
 | commit | content | verified by |
 |---|---|---|
 | `f060166` | `replay.py`, `check.py`, `run_rental.py`, `summarize.py`, `tests/`, `ruff.toml` | H100 measurement (below). These files are byte-identical to the ones that ran on the box |
-| the commit adding this README | adds `replay_rollout`/`RejectionMemory`, `tests/test_contract.py`, `example.py`, `results/`, this README | CPU only: `pytest -q tests` gives 14 passed, and `example.py` and `run_rental.py --smoke` were run from a clean clone. Not re-run on H100 |
+| `28de4a6`, `cea78e1` | adds `replay_rollout`/`RejectionMemory`, `tests/test_contract.py`, `example.py`, `results/`, this README | CPU only: `pytest -q tests` gives 14 passed, and `example.py` and `run_rental.py --smoke` were run from a clean clone. Not re-run on H100 |
+| the commit adding `replay_training.py` | adds `prepare_training_samples`/`DraftSample`, `tests/test_replay_training.py` | CPU only: 20 passed. Also checked on the 4 public H100 traces with shape-only stand-in features (no real features): 211 samples, of which 202 carry memory. The other 9 are the 4 first rounds and the 5 rounds after a fully accepted round, and 1 terminal rejected suffix was skipped. Not run on a real checkpoint |
 
 `replay_rollout` only wraps `branches_from_trace` and `masked_prefill_features`, which the H100 run measured.
 The wrapper itself was not run on a real checkpoint.
@@ -85,6 +110,7 @@ The wrapper itself was not run on a real checkpoint.
 | `replay.py` | `branches_from_trace`, `masked_prefill_inputs` / `masked_prefill_features` (masked prefill), `replay_rollout` (the contract above), `independent_branch_features` (the plain causal forward of `sequence[:fork] + branch`, used as reference), and `draft_hidden` (the reference `DNeoDraftModel.forward`, the same call as `DNeoRuntime.draft_hidden`) |
 | `check.py` | `record_rollout` (wraps the runtime's `draft_hidden` to log the prefix length, anchor, live memory and output hidden of every draft call), `evaluate` (per-round measurements) and `verdict` (the pre-registered pass rule) |
 | `tests/` | Tiny random Qwen3 target (4 layers) and tiny DNeo drafter (2 layers, shared MoFA router), CPU fp32 |
+| `replay_training.py` | `prepare_training_samples`: aligns each replayed memory with the draft call that consumes it |
 | `example.py` | Small CPU example of the contract |
 | `run_rental.py` | Real-checkpoint run on a GPU. `--smoke` checks the plumbing with the tiny models on CPU |
 | `summarize.py` | Turns `report.json` into `rounds.csv`, `feature_layers.csv` and `SUMMARY.md` |
@@ -97,7 +123,7 @@ git clone https://github.com/J-sandler/DNeo && git -C DNeo checkout 8449a3ce891f
 export DNEO_SRC=$PWD/DNeo/src
 pip install torch "transformers>=5.9" pytest   # tested: torch 2.6.0 + transformers 5.9.0 (CPU), torch 2.13.0 + transformers 5.12.1 (H100 box)
 
-python -m pytest -q tests          # 14 passed
+python -m pytest -q tests          # 20 passed
 python example.py                  # writes example_out/rollout.json, replays it
 python run_rental.py --smoke --dneo-src "$DNEO_SRC" --out example_out/smoke/report.json --max-new-tokens 48
 python summarize.py example_out/smoke/report.json example_out/smoke
@@ -119,6 +145,9 @@ The tests check the following:
 - The full prereg rule on a rollout that has rejections at 0 and at >0 accepted, plus a fully accepted round right
   after a rejection.
 - The `replay_rollout` contract (rounds, positions, token ids, shape, and equality with the runtime's live memory).
+- `prepare_training_samples` on a tiny runtime rollout: every sample's anchor, prefix length and memory (or its
+  absence) match the recorded draft call. On synthetic traces, malformed traces fail before replay, and a
+  missing, duplicate or mismatched replay result raises `ValueError`.
 - Six deliberately broken replays are each detected: position off by one, a branch that sees later committed
   tokens, a branch without its prefix, raw instead of normalized features, a drafter that ignores memory, and a
   dropped valid mask.
