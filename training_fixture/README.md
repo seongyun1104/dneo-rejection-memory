@@ -22,12 +22,13 @@ Case `terminal_reject`, rollout 3 (272 tokens, 83 verify rounds):
 | round | draft anchor (pos, id) | accepted / γ | fork | committed at fork | rejected ids | positions | consumer | next draft anchor (pos, id) |
 |---|---|---|---|---|---|---|---|---|
 | 81 | 263, 4320 | 5 / 8 | 269 | 4419 | 13 43821 369 | 269–271 | 82 | 269, 4419 |
-| 82 (last) | 269, 4419 | 1 / 2 | 271 | 2326 | 2635 | 271 | none | none |
+| 82 (last) | 269, 4419 | 1 / 2 | 271 | 2326 | 2635 | 271 | none (no round 83) | none |
 
 The first rejected draft keeps the fork position, the same position as the committed token that anchors the
 next draft (for round 0: draft 10339 and committed 7071 both at 29). The export request for a consumed round
-is `sequence[:fork] + rejected` (37 tokens for round 0, 61 for round 2, 272 for round 81). Round 82's
-suffix has no consumer: no request and no sample.
+is `sequence[:fork] + rejected` (37 tokens for round 0, 61 for round 2, 272 for round 81). Round 82 is a
+normal sample that consumes round 81's memory. What is skipped is the export of round 82's own rejected
+suffix and a sample for round 83, which never ran.
 
 ## CPU check (`tests/test_training_fixture.py`)
 
@@ -73,3 +74,6 @@ Points to check with this fixture once the code exists:
 5. Anchors: `dflash/core.py` `_build_attention_mask` (L352) draws anchors from `loss_mask` with
    `select_anchors`. A rollout sample needs the consumer round's anchor (table column "next draft anchor") and
    only that round's memory. Check that rounds without memory (round 2 above, the first round) get none.
+6. Same position, different token: at position 29 the rejected draft `10339` is memory for round 1 and the
+   committed `7071` is its anchor. In the model call they must stay memory and anchor respectively; a lookup
+   by position alone would attach the committed path's feature to the memory row.
