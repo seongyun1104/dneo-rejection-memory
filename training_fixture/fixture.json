@@ -1,0 +1,151 @@
+{
+ "source": "results/h100_20261125/report.rollouts.json",
+ "source_sha256": "157026a582b05beedea312a630a978208a9f78ca6786a9062c48c3f8c0333fb0",
+ "cases": [
+  {
+   "name": "reject_then_full_accept",
+   "rollout": 0,
+   "sequence_length": 277,
+   "num_rounds": 46,
+   "rounds": [
+    {
+     "round": 0,
+     "draft_anchor_position": 21,
+     "draft_anchor_token_id": 151667,
+     "gamma": 15,
+     "accepted": 7,
+     "fork": 29,
+     "committed_token_at_fork": 7071,
+     "rejected_token_ids": [
+      10339,
+      3170,
+      279,
+      2629,
+      315,
+      1378,
+      315,
+      1378
+     ],
+     "rejected_positions": [
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36
+     ],
+     "export_request_length": 37,
+     "consumer_round": 1,
+     "next_draft_anchor_position": 29,
+     "next_draft_anchor_token_id": 7071
+    },
+    {
+     "round": 1,
+     "draft_anchor_position": 29,
+     "draft_anchor_token_id": 7071,
+     "gamma": 15,
+     "accepted": 15,
+     "fork": 45,
+     "committed_token_at_fork": 752,
+     "rejected_token_ids": [],
+     "rejected_positions": [],
+     "export_request_length": null,
+     "consumer_round": null,
+     "next_draft_anchor_position": 45,
+     "next_draft_anchor_token_id": 752
+    },
+    {
+     "round": 2,
+     "draft_anchor_position": 45,
+     "draft_anchor_token_id": 752,
+     "gamma": 15,
+     "accepted": 4,
+     "fork": 50,
+     "committed_token_at_fork": 10322,
+     "rejected_token_ids": [
+      458,
+      10322,
+      5109,
+      525,
+      13,
+      358,
+      6099,
+      429,
+      10322,
+      5109,
+      525
+     ],
+     "rejected_positions": [
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      56,
+      57,
+      58,
+      59,
+      60
+     ],
+     "export_request_length": 61,
+     "consumer_round": 3,
+     "next_draft_anchor_position": 50,
+     "next_draft_anchor_token_id": 10322
+    }
+   ]
+  },
+  {
+   "name": "terminal_reject",
+   "rollout": 3,
+   "sequence_length": 272,
+   "num_rounds": 83,
+   "rounds": [
+    {
+     "round": 81,
+     "draft_anchor_position": 263,
+     "draft_anchor_token_id": 4320,
+     "gamma": 8,
+     "accepted": 5,
+     "fork": 269,
+     "committed_token_at_fork": 4419,
+     "rejected_token_ids": [
+      13,
+      43821,
+      369
+     ],
+     "rejected_positions": [
+      269,
+      270,
+      271
+     ],
+     "export_request_length": 272,
+     "consumer_round": 82,
+     "next_draft_anchor_position": 269,
+     "next_draft_anchor_token_id": 4419
+    },
+    {
+     "round": 82,
+     "draft_anchor_position": 269,
+     "draft_anchor_token_id": 4419,
+     "gamma": 2,
+     "accepted": 1,
+     "fork": 271,
+     "committed_token_at_fork": 2326,
+     "rejected_token_ids": [
+      2635
+     ],
+     "rejected_positions": [
+      271
+     ],
+     "export_request_length": 272,
+     "consumer_round": null,
+     "next_draft_anchor_position": null,
+     "next_draft_anchor_token_id": null
+    }
+   ]
+  }
+ ]
+}
