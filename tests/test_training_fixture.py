@@ -93,3 +93,42 @@ def test_one_row_shift_in_the_export_is_detected(case):
     assert ("memory rows" in {m[-1] for m in link_mismatches(case, *run_case(case, shift=1))}) is any(
         r["consumer_round"] is not None for r in case["rounds"]
     )
+
+
+def case_named(name):
+    return next(c for c in FIXTURE["cases"] if c["name"] == name)
+
+
+def test_rejected_draft_and_next_anchor_at_position_29_stay_apart():
+    sequence, _, samples = run_case(case_named("reject_then_full_accept"))
+    consumer = samples[1]
+    assert (consumer.anchor_position, consumer.anchor_token_id) == (29, 7071)
+    assert (consumer.memory.positions[0], consumer.memory.token_ids[0]) == (29, 10339)
+    assert consumer.memory.features[0, 0, 0].tolist() == [10339.0, 29.0]
+    assert sequence[29] == 7071
+    assert samples[2].memory is None
+
+
+def test_lookup_by_position_attaches_the_committed_token_and_is_detected():
+    """An export that answers by position from the committed sequence gives 7071, not 10339, at 29."""
+    case = case_named("reject_then_full_accept")
+    rollout = ROLLOUTS[case["rollout"]]
+    sequence = rollout["sequence"]
+
+    def export(token_ids):
+        rows = [[sequence[i] if i < len(sequence) else t, i] for i, t in enumerate(token_ids)]
+        return torch.tensor(rows, dtype=torch.float64)[:, None].expand(-1, len(LAYERS), -1)
+
+    replay_fn = rbe.per_branch_replay(export, LAYERS, normalized=True)
+    samples = prepare_training_samples(None, sequence, rollout["trace"], rollout_id=case["name"], replay_fn=replay_fn)
+    assert samples[1].memory.features[0, 0, 0].tolist() == [7071.0, 29.0]
+    assert (0, "memory rows") in link_mismatches(case, sequence, [], samples)
+
+
+def test_last_round_consumes_and_never_exports_its_own_suffix():
+    sequence, seen, samples = run_case(case_named("terminal_reject"))
+    assert len(samples) == 83
+    last = samples[82]
+    assert (last.memory.round, last.memory.positions, last.memory.token_ids) == (81, (269, 270, 271), (13, 43821, 369))
+    assert tuple(sequence[:271]) + (2635,) not in seen
+    assert [r for r in seen if r[:269] == tuple(sequence[:269])] == [tuple(sequence[:269]) + (13, 43821, 369)]
