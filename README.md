@@ -135,7 +135,7 @@ git clone https://github.com/J-sandler/DNeo && git -C DNeo checkout 8449a3ce891f
 export DNEO_SRC=$PWD/DNeo/src
 pip install torch "transformers>=5.9" pytest   # tested: torch 2.6.0 + transformers 5.9.0 (CPU), torch 2.13.0 + transformers 5.12.1 (H100 box)
 
-python -m pytest -q tests
+python -m pytest -q tests          # 37 passed (main 0a36659, macOS CPU, torch 2.6.0 + transformers 5.9.0)
 python example.py                  # writes example_out/rollout.json, replays it
 python run_rental.py --smoke --dneo-src "$DNEO_SRC" --out example_out/smoke/report.json --max-new-tokens 48
 python summarize.py example_out/smoke/report.json example_out/smoke
