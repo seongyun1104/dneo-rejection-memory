@@ -18,12 +18,19 @@ ALL_LAYERS = (0, 1, 2, 3)
 
 
 def test_requests_carry_the_first_rejection_and_its_suffix():
-    requests = rbe.branch_requests(SEQUENCE, TRACE)
+    requests = rbe.branch_requests(SEQUENCE, TRACE[:-1])
     assert [(r.round, r.fork, r.token_ids) for r in requests] == [
         (0, 3, (10, 11, 12, 90, 91)),
         (1, 4, (10, 11, 12, 13, 92, 93)),
-        (3, 9, (10, 11, 12, 13, 14, 15, 16, 17, 81)),
     ]
+
+
+def test_a_fork_past_the_committed_sequence_is_refused():
+    """The last verify of a length-capped rollout forks at 9 of 8 tokens; the request would put 81 at 8."""
+    with pytest.raises(ValueError, match="round 3: fork 9 is past the committed sequence"):
+        rbe.branch_requests(SEQUENCE, TRACE)
+    with pytest.raises(ValueError, match="round 3: fork 9"):
+        rbe.per_branch_replay(lambda ids: torch.zeros(len(ids), 1, 1), (0,), normalized=True)(None, SEQUENCE, TRACE)
 
 
 def test_export_skips_the_last_verify_and_clears_after_full_accept():

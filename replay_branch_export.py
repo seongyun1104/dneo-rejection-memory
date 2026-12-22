@@ -21,11 +21,14 @@ class BranchRequest:
 
 def branch_requests(sequence, trace):
     """One request per rejecting round, in trace order."""
-    return [
-        BranchRequest(b.round, b.fork, tuple(sequence[: b.fork]) + b.token_ids)
-        for b in branches_from_trace(sequence, trace)
-        if b is not None
-    ]
+    requests = []
+    for b in branches_from_trace(sequence, trace):
+        if b is None:
+            continue
+        if b.fork > len(sequence):
+            raise ValueError(f"round {b.round}: fork {b.fork} is past the committed sequence ({len(sequence)} tokens)")
+        requests.append(BranchRequest(b.round, b.fork, tuple(sequence[: b.fork]) + b.token_ids))
+    return requests
 
 
 def hf_raw_export(target, layer_ids):
