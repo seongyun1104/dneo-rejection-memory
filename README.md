@@ -121,6 +121,8 @@ The wrapper itself was not run on a real checkpoint.
 | `check.py` | `record_rollout` (wraps the runtime's `draft_hidden` to log the prefix length, anchor, live memory and output hidden of every draft call), `evaluate` (per-round measurements) and `verdict` (the pre-registered pass rule) |
 | `tests/` | Tiny random Qwen3 target (4 layers) and tiny DNeo drafter (2 layers, shared MoFA router), CPU fp32 |
 | `replay_training.py` | `prepare_training_samples`: aligns each replayed memory with the draft call that consumes it |
+| `replay_branch_export.py` | `branch_requests` (one request `sequence[:fork] + rejected suffix` per rejecting round) and `per_branch_replay` (a `replay_fn` that keeps the export's `[fork:]` rows) |
+| `training_fixture/` | Recorded H100 rounds with the expected consumer round, anchor and rejected positions, read from trace fields the adapters do not use |
 | `example.py` | Small CPU example of the contract |
 | `run_rental.py` | Real-checkpoint run on a GPU. `--smoke` checks the plumbing with the tiny models on CPU |
 | `summarize.py` | Turns `report.json` into `rounds.csv`, `feature_layers.csv` and `SUMMARY.md` |
@@ -133,7 +135,7 @@ git clone https://github.com/J-sandler/DNeo && git -C DNeo checkout 8449a3ce891f
 export DNEO_SRC=$PWD/DNeo/src
 pip install torch "transformers>=5.9" pytest   # tested: torch 2.6.0 + transformers 5.9.0 (CPU), torch 2.13.0 + transformers 5.12.1 (H100 box)
 
-python -m pytest -q tests          # 20 passed
+python -m pytest -q tests
 python example.py                  # writes example_out/rollout.json, replays it
 python run_rental.py --smoke --dneo-src "$DNEO_SRC" --out example_out/smoke/report.json --max-new-tokens 48
 python summarize.py example_out/smoke/report.json example_out/smoke

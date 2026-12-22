@@ -35,7 +35,7 @@ suffix and a sample for round 83, which never ran.
 The export stand-in returns, for each request row, `(token ID, request index)` in every layer slot. The rows
 that `per_branch_replay` keeps after `[fork:]` must equal the rejected IDs and positions in the table, and
 `prepare_training_samples` must attach them to the consumer round only. This checks round, token and position
-linkage. It does not check feature values; those are in `RESULTS_20261127_export_check.md` and are unchanged.
+linkage. It does not check feature values.
 
 ```
 python3 -I training_fixture/make_fixture.py     # rewrites fixture.json; the test asserts it is unchanged
@@ -44,7 +44,7 @@ python3 -m pytest -q tests
 ```
 
 Result (2026-11-30, macOS, Python 3.12, torch 2.6.0 CPU, transformers 5.9.0): fixture tests 5 passed, full
-suite 42 passed, ruff 0.15.1 check and format clean. Changes made to `replay_training.py` for this check and
+ruff 0.15.1 check and format clean. Changes made to `replay_training.py` for this check and
 then reverted:
 
 | change | fixture tests |
@@ -53,27 +53,10 @@ then reverted:
 | last verify passed to replay | 2 failed (`terminal_reject`: unexpected memory for round 82) |
 | rejected positions start at fork + 1 | 4 failed |
 
-## Speculators #1426 (head `45a3dfb8`, checked 2026-11-30)
+## Same position, different token
 
-The PR has no rejection-memory path. `models/dneo/core.py` L42–44 says it is not implemented because the
-offline pipeline does not produce features at rejected positions, and `DNeoDraftModel.forward` (L181–194)
-takes no memory arguments. There is no `memory_hidden_states`, `memory_positions` or `memory_anchors` field
-anywhere in the PR, so the field meanings are left open here.
-
-Points to check with this fixture once the code exists:
-
-1. `train/data.py` `SpeculatorsDataset._build_sample` (L129–185): a per-sample record of round, fork,
-   rejected IDs and positions next to `input_ids`. The existing token-ID check (L145) should cover the export
-   request `sequence[:fork] + rejected`, not the committed sequence.
-2. The same function takes the payload as captured (L168–173). DNeo memory is the `input_layernorm` output
-   of each selected layer, while vLLM exports the value before it (`RESULTS_20261127_export_check.md`).
-   Find where the norm is applied.
-3. `_pad_samples` / `_add_document_ids` (L240, L266): after packing, memory positions must stay positions
-   within their document.
-4. `trainer.py` L623 passes the batch to `self.model(**gpu_batch)`. Memory keys need to get there unchanged.
-5. Anchors: `dflash/core.py` `_build_attention_mask` (L352) draws anchors from `loss_mask` with
-   `select_anchors`. A rollout sample needs the consumer round's anchor (table column "next draft anchor") and
-   only that round's memory. Check that rounds without memory (round 2 above, the first round) get none.
-6. Same position, different token: at position 29 the rejected draft `10339` is memory for round 1 and the
-   committed `7071` is its anchor. In the model call they must stay memory and anchor respectively; a lookup
-   by position alone would attach the committed path's feature to the memory row.
+At position 29 the rejected draft `10339` is memory for round 1 and the committed `7071` is its anchor. A
+lookup by position alone would attach the committed path's feature to the memory row.
+`test_rejected_draft_and_next_anchor_at_position_29_stay_apart` pins the expected rows, and
+`test_lookup_by_position_attaches_the_committed_token_and_is_detected` checks that such an export is reported
+as a memory-row mismatch.
